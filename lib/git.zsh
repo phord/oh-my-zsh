@@ -52,16 +52,16 @@ function subscript() {
 }
 
 function my_parse_git_dirty () {
-  local xx git_staged git_changed git_conflict git_untracked
+  local xx git_staged git_changed git_conflict git_untracked pstat
 
-  xx=$(command timeout 2s git status --porcelain $@ 2> /dev/null)
+  xx=$(GIT_OPTIONAL_LOCKS=0 command timeout "${ZSH_THEME_GIT_PROMPT_ASYNC_TIMEOUT:-30s}" git status --porcelain "$@" 2> /dev/null)
   if test $? -eq 124 ; then echo "$ZSH_THEME_GIT_PROMPT_TIMEOUT" ; return ; fi
   if test -z "$xx" ; then echo "$ZSH_THEME_GIT_PROMPT_CLEAN"; return ; fi
 
-  git_staged=$(echo $xx | grep -Ec "^[MARCD][ M]|^[MARC]D")
-  git_changed=$(echo $xx | grep -c "^[MARC ][MD] ")
-  git_conflict=$(echo $xx | grep -Ec "^U.|^.U|^AA|^DD")
-#  git_untracked=$(echo $xx | grep -c "^\?")
+  git_staged=$(printf '%s\n' "$xx" | grep -Ec "^[MARCD][ M]|^[MARC]D")
+  git_changed=$(printf '%s\n' "$xx" | grep -c "^[MARC ][MD] ")
+  git_conflict=$(printf '%s\n' "$xx" | grep -Ec "^U.|^.U|^AA|^DD")
+#  git_untracked=$(printf '%s\n' "$xx" | grep -c "^\?")
 
   pstat=""
   test "0" -ne $git_staged    && pstat="$pstat$ZSH_THEME_GIT_PROMPT_STAGED$(superscript $git_staged)"
