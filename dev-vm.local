@@ -1,29 +1,37 @@
 export PURITY_SRC=$HOME/git/purity
-export PATH=$PURITY_SRC/pb/bin:$PATH
 export PYTHONPATH=$PURITY_SRC/pb/pb-py
+export PYENV_ROOT="$HOME/.pyenv"
 
-source ${HOME}/bin/pbtools
+# PATH is set in ~/.paths (via ~/.zshenv) where present; otherwise add our entries here.
+if [[ ! -f $HOME/.paths ]]; then
+	export PATH=$PATH:$PURITY_SRC/pb/bin
+	[[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
+	# Note: was in .zshrc
+	# >>> cascade-auto >>> (managed block — do not edit; `claude-auto disable`/`uninstall` removes it)
+	[[ -d $HOME/.cascade-auto ]] && export PATH="$HOME/.cascade-auto/shims:$HOME/.cascade-auto/bin:$PATH"
+	# <<< cascade-auto <<<
+fi
+
+[ -f "${HOME}/bin/pbtools" ] && source "${HOME}/bin/pbtools"
 
 # SDKMAN bullshit
 #THIS MUST BE AT THE END OF THE FILE FOR SDKMAN TO WORK!!!
-export SDKMAN_DIR="/home/phord/.sdkman"
-[[ -s "/home/phord/.sdkman/bin/sdkman-init.sh" ]] && source "/home/phord/.sdkman/bin/sdkman-init.sh"
+export SDKMAN_DIR="$HOME/.sdkman"
+[[ -s "$SDKMAN_DIR/bin/sdkman-init.sh" ]] && source "$SDKMAN_DIR/bin/sdkman-init.sh"
 
 ## Python virtualenvwrapper
 export WORKON_HOME=$HOME/.virtualenvs
 export PROJECT_HOME=$HOME/Devel
-source /usr/local/bin/virtualenvwrapper.sh
+export VIRTUALENVWRAPPER_PYTHON=/usr/bin/python3
+for f in $HOME/.local/bin/virtualenvwrapper.sh /usr/local/bin/virtualenvwrapper.sh; do
+	[[ -f $f ]] && { source $f; break; }
+done
 
 #pyenv init
-export PYENV_ROOT="$HOME/.pyenv"
-[[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
-eval "$(pyenv init -)"
+command -v pyenv >/dev/null && eval "$(pyenv init -)"
 
 # Some cybertron bullshit
-eval "$(direnv hook zsh)"
-
-# Added by Antigravity CLI installer
-export PATH="/home/phord/.local/bin:$PATH"
+command -v direnv >/dev/null && eval "$(direnv hook zsh)"
 
 # lite llm
 export LITELLM_PROXY_URL=https://gpulab.purestorage.com
@@ -32,12 +40,13 @@ export CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1
 # Open URLs via active VSCode session if available (avoids lynx in terminal)
 export BROWSER="${BROWSER:-$HOME/bin/open-browser}"
 
-# Note: was in .zshrc
-# >>> cascade-auto >>> (managed block — do not edit; `claude-auto disable`/`uninstall` removes it)
-export PATH="/home/phord/.cascade-auto/shims:/home/phord/.cascade-auto/bin:$PATH"
-# <<< cascade-auto <<<
-
 # export keymaster public keys into place
-for f in keymaster-ed25519- keymaster-rsa- ; do
-	ssh-add -L | grep $f > /home/phord/.ssh/tmp/${f}${USER}.pub
-done
+if [[ -S "$SSH_AUTH_SOCK" ]]; then
+	mkdir -p -m 700 $HOME/.ssh/tmp
+	for f in keymaster-ed25519- keymaster-rsa- ; do
+		ssh-add -L 2>/dev/null | grep $f > $HOME/.ssh/tmp/${f}${USER}.pub
+	done
+fi
+
+# Interactive chat session instead of the default job-launcher TUI
+alias cci="claude --settings '{\"defaultView\":\"chat\"}'"

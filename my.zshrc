@@ -53,10 +53,10 @@ setopt nonomatch
 export LESS=-FRKSX
 
 # phtest shortcut
-alias phtest='/home/phord/git/phtest/phtest/phtest'
+alias phtest="$HOME/git/phtest/phtest/phtest"
 
 #Make my git projects appear as first-class chdir targets
-export CDPATH=/home/phord/git:/home/phord
+export CDPATH=$HOME/git:$HOME
 
 # python path point to pure_tools repo parent
 #export PYTHONPATH=/home/phord/git:${PYTHONPATH}
@@ -67,10 +67,15 @@ export CDPATH=/home/phord/git:/home/phord
 #wgcw?
 source $HOME/.profile
 
-PATH=$HOME/bin:$HOME/.local/bin:$PATH
+# PATH is set in ~/.paths (via ~/.zshenv) where present
+[[ -f $HOME/.paths ]] || PATH=$HOME/bin:$HOME/.local/bin:$PATH
 
 # Use lesspipe from git@github.com:wofr06/lesspipe.git
-LESSOPEN="|/usr/local/bin/lesspipe.sh %s"; export LESSOPEN
+if [ -x /usr/local/bin/lesspipe.sh ]; then
+    LESSOPEN="|/usr/local/bin/lesspipe.sh %s"; export LESSOPEN
+elif [ -x /usr/bin/lesspipe ]; then
+    eval "$(SHELL=/bin/sh lesspipe)"
+fi
 
 # Control+Up/Down moves through history by entries, not by lines
 bindkey "^[[1;5A" up-history
