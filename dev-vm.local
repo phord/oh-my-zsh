@@ -22,6 +22,21 @@ eval "$(pyenv init -)"
 # Some cybertron bullshit
 eval "$(direnv hook zsh)"
 
+# Added by Antigravity CLI installer
+export PATH="/home/phord/.local/bin:$PATH"
+
+# lite llm
+export LITELLM_PROXY_URL=https://gpulab.purestorage.com
+export CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1
+
+# Open URLs via active VSCode session if available (avoids lynx in terminal)
+export BROWSER="${BROWSER:-$HOME/bin/open-browser}"
+
+# Note: was in .zshrc
+# >>> cascade-auto >>> (managed block — do not edit; `claude-auto disable`/`uninstall` removes it)
+export PATH="/home/phord/.cascade-auto/shims:/home/phord/.cascade-auto/bin:$PATH"
+# <<< cascade-auto <<<
+
 # export keymaster public keys into place
 for f in keymaster-ed25519- keymaster-rsa- ; do
 	ssh-add -L | grep $f > /home/phord/.ssh/tmp/${f}${USER}.pub
