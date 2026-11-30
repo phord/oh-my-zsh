@@ -11,24 +11,93 @@ function __git_prompt_git() {
   GIT_OPTIONAL_LOCKS=0 command git "$@"
 }
 
+# Reads in-progress Git sequencer/operation state from $1 (gitdir) with zero forks.
+# Sets REPLY_GIT_STATE and REPLY_GIT_BRANCH_OVERRIDE.
+function _omz_git_read_state() {
+  local gitdir="$1"
+  REPLY_GIT_STATE=""
+  REPLY_GIT_BRANCH_OVERRIDE=""
+  [[ -n "$gitdir" ]] || return 0
+
+  local step='' total='' head_name=''
+  if [[ -d "$gitdir/rebase-merge" ]]; then
+    [[ -r "$gitdir/rebase-merge/head-name" ]] && IFS= read -r head_name < "$gitdir/rebase-merge/head-name" 2>/dev/null
+    [[ -r "$gitdir/rebase-merge/msgnum" ]]    && IFS= read -r step      < "$gitdir/rebase-merge/msgnum" 2>/dev/null
+    [[ -r "$gitdir/rebase-merge/end" ]]       && IFS= read -r total     < "$gitdir/rebase-merge/end" 2>/dev/null
+    step="${step//[[:space:]]/}"
+    total="${total//[[:space:]]/}"
+    if [[ -n "$head_name" && "$head_name" != "detached HEAD" ]]; then
+      REPLY_GIT_BRANCH_OVERRIDE="${head_name#refs/heads/}"
+    fi
+    if [[ -n "$step" && -n "$total" ]]; then
+      REPLY_GIT_STATE="REBASE ${step}/${total}"
+    else
+      REPLY_GIT_STATE="REBASE"
+    fi
+  elif [[ -d "$gitdir/rebase-apply" ]]; then
+    [[ -r "$gitdir/rebase-apply/next" ]] && IFS= read -r step  < "$gitdir/rebase-apply/next" 2>/dev/null
+    [[ -r "$gitdir/rebase-apply/last" ]] && IFS= read -r total < "$gitdir/rebase-apply/last" 2>/dev/null
+    step="${step//[[:space:]]/}"
+    total="${total//[[:space:]]/}"
+    if [[ -f "$gitdir/rebase-apply/rebasing" ]]; then
+      [[ -r "$gitdir/rebase-apply/head-name" ]] && IFS= read -r head_name < "$gitdir/rebase-apply/head-name" 2>/dev/null
+      if [[ -n "$head_name" && "$head_name" != "detached HEAD" ]]; then
+        REPLY_GIT_BRANCH_OVERRIDE="${head_name#refs/heads/}"
+      fi
+      REPLY_GIT_STATE="REBASE${step:+ ${step}/${total}}"
+    elif [[ -f "$gitdir/rebase-apply/applying" ]]; then
+      REPLY_GIT_STATE="AM${step:+ ${step}/${total}}"
+    else
+      REPLY_GIT_STATE="AM/REBASE${step:+ ${step}/${total}}"
+    fi
+  elif [[ -f "$gitdir/MERGE_HEAD" ]]; then
+    REPLY_GIT_STATE="MERGE"
+  elif [[ -f "$gitdir/CHERRY_PICK_HEAD" ]]; then
+    REPLY_GIT_STATE="CHERRY"
+  elif [[ -f "$gitdir/REVERT_HEAD" ]]; then
+    REPLY_GIT_STATE="REVERT"
+  elif [[ -f "$gitdir/BISECT_LOG" ]]; then
+    REPLY_GIT_STATE="BISECT"
+    if [[ -r "$gitdir/BISECT_START" ]]; then
+      IFS= read -r head_name < "$gitdir/BISECT_START" 2>/dev/null
+      if [[ -n "$head_name" ]]; then
+        if [[ "$head_name" =~ ^[0-9a-f]{40}$ ]]; then
+          REPLY_GIT_BRANCH_OVERRIDE="${head_name[1,7]}"
+        else
+          REPLY_GIT_BRANCH_OVERRIDE="${head_name#refs/heads/}"
+        fi
+      fi
+    fi
+  fi
+}
+
 function _omz_git_prompt_info() {
   # If we are on a folder not tracked by git, get out.
   # Otherwise, check for hide-info at global and local repository level
-  if ! __git_prompt_git rev-parse --git-dir &> /dev/null \
-    || [[ "$(__git_prompt_git config --get oh-my-zsh.hide-info 2>/dev/null)" == 1 ]]; then
+  local gitdir
+  gitdir=$(__git_prompt_git rev-parse --git-dir 2> /dev/null) || return 0
+  if [[ "$(__git_prompt_git config --get oh-my-zsh.hide-info 2>/dev/null)" == 1 ]]; then
     return 0
   fi
 
+  local REPLY_GIT_STATE REPLY_GIT_BRANCH_OVERRIDE
+  _omz_git_read_state "$gitdir"
+
   # Get either:
+  # - the original branch name if rebasing a branch
   # - the current branch name
   # - the tag name if we are on a tag
   # - the short SHA of the current commit
   local ref
-  ref=$(__git_prompt_git symbolic-ref --short HEAD 2> /dev/null) \
-  || ref=$(__git_prompt_git describe --tags --exact-match HEAD 2> /dev/null) \
-  || ref=$(__git_prompt_git describe --all HEAD 2> /dev/null) \
-  || ref=$(__git_prompt_git rev-parse --short --always HEAD 2> /dev/null) \
-  || return 0
+  if [[ -n "$REPLY_GIT_BRANCH_OVERRIDE" ]]; then
+    ref="$REPLY_GIT_BRANCH_OVERRIDE"
+  else
+    ref=$(__git_prompt_git symbolic-ref --short HEAD 2> /dev/null) \
+    || ref=$(__git_prompt_git describe --tags --exact-match HEAD 2> /dev/null) \
+    || ref=$(__git_prompt_git describe --all HEAD 2> /dev/null) \
+    || ref=$(__git_prompt_git rev-parse --short --always HEAD 2> /dev/null) \
+    || return 0
+  fi
 
   ref=${ref#refs/heads/}
   ref=${ref#remotes/}
@@ -40,7 +109,14 @@ function _omz_git_prompt_info() {
     && upstream=" -> ${upstream}"
   fi
 
-  echo "${ZSH_THEME_GIT_PROMPT_PREFIX}${ref:gs/%/%%}${upstream:gs/%/%%}$(my_parse_git_dirty)${ZSH_THEME_GIT_PROMPT_SUFFIX}"
+  local state_str=""
+  if [[ -n "$REPLY_GIT_STATE" ]]; then
+    local sp="${ZSH_THEME_GIT_PROMPT_STATE_PREFIX:-|}"
+    local ss="${ZSH_THEME_GIT_PROMPT_STATE_SUFFIX:-}"
+    state_str="${sp}${REPLY_GIT_STATE:gs/%/%%}${ss}"
+  fi
+
+  echo "${ZSH_THEME_GIT_PROMPT_PREFIX}${ref:gs/%/%%}${upstream:gs/%/%%}${state_str}$(my_parse_git_dirty)${ZSH_THEME_GIT_PROMPT_SUFFIX}"
 }
 
 function superscript() {

@@ -50,6 +50,8 @@ unset TMOUT
 # git theming (defined before prompt/git initialization)
 ZSH_THEME_GIT_PROMPT_PREFIX="%{$fg_bold[blue]%}(%{$fg_no_bold[red]%}"
 ZSH_THEME_GIT_PROMPT_SUFFIX="%{$reset_color$fg_bold[blue]%})"
+ZSH_THEME_GIT_PROMPT_STATE_PREFIX="%{$fg_bold[blue]%}|%{$fg_bold[magenta]%}"
+ZSH_THEME_GIT_PROMPT_STATE_SUFFIX="%{$fg_no_bold[red]%}"
 ZSH_THEME_GIT_PROMPT_CLEAN=""
 ZSH_THEME_GIT_PROMPT_STAGED="%{$fg_bold[green]%}"
 ZSH_THEME_GIT_PROMPT_DIRTY="%{$fg_bold[yellow]%}"
@@ -323,10 +325,9 @@ function _phord_compute_git_fingerprint() {
       _phord_stat_sig "$REPLY_GITDIR/$relref"; ref_st="$REPLY"
       _phord_stat_sig "$REPLY_COMMONDIR/$relref"; cref_st="$REPLY"
     fi
-    [[ -e "$REPLY_GITDIR/MERGE_HEAD" ]] && extra+="M"
-    [[ -e "$REPLY_GITDIR/REBASE_HEAD" || -d "$REPLY_GITDIR/rebase-merge" || -d "$REPLY_GITDIR/rebase-apply" ]] && extra+="R"
-    [[ -e "$REPLY_GITDIR/CHERRY_PICK_HEAD" ]] && extra+="C"
-    fp+="|gd=${REPLY_GITDIR}|h=${REPLY_HEAD}|hs=${head_st}|is=${idx_st}|rs=${ref_st}|crs=${cref_st}|ps=${pack_st}|x=${extra}"
+    local REPLY_GIT_STATE REPLY_GIT_BRANCH_OVERRIDE
+    (( ${+functions[_omz_git_read_state]} )) && _omz_git_read_state "$REPLY_GITDIR"
+    fp+="|gd=${REPLY_GITDIR}|h=${REPLY_HEAD}|hs=${head_st}|is=${idx_st}|rs=${ref_st}|crs=${cref_st}|ps=${pack_st}|st=${REPLY_GIT_STATE}|bo=${REPLY_GIT_BRANCH_OVERRIDE}"
   fi
 
   REPLY="$fp"
@@ -392,15 +393,21 @@ function _phord_git_start_async() {
   # On subsequent refreshes in the same repo, keep the existing status visible
   # until the async worker returns the updated status.
   if [[ "$REPLY_GITDIR" != "$prev_gitdir" ]]; then
-    local ref
-    if [[ "$REPLY_HEAD" == "ref: "* ]]; then
+    local ref state_str="" REPLY_GIT_STATE="" REPLY_GIT_BRANCH_OVERRIDE=""
+    (( ${+functions[_omz_git_read_state]} )) && _omz_git_read_state "$REPLY_GITDIR"
+    if [[ -n "$REPLY_GIT_BRANCH_OVERRIDE" ]]; then
+      ref="$REPLY_GIT_BRANCH_OVERRIDE"
+    elif [[ "$REPLY_HEAD" == "ref: "* ]]; then
       ref="${REPLY_HEAD#ref: }"
       ref="${ref#refs/heads/}"
       ref="${ref#remotes/}"
     else
       ref="${REPLY_HEAD[1,7]}"
     fi
-    _PHORD_GIT_INFO="${ZSH_THEME_GIT_PROMPT_PREFIX}${ref:gs/%/%%}${ZSH_THEME_GIT_PROMPT_TIMEOUT}${ZSH_THEME_GIT_PROMPT_SUFFIX}"
+    if [[ -n "$REPLY_GIT_STATE" ]]; then
+      state_str="${ZSH_THEME_GIT_PROMPT_STATE_PREFIX}${REPLY_GIT_STATE:gs/%/%%}${ZSH_THEME_GIT_PROMPT_STATE_SUFFIX}"
+    fi
+    _PHORD_GIT_INFO="${ZSH_THEME_GIT_PROMPT_PREFIX}${ref:gs/%/%%}${state_str}${ZSH_THEME_GIT_PROMPT_TIMEOUT}${ZSH_THEME_GIT_PROMPT_SUFFIX}"
     _phord_safe_reset_prompt
   fi
 
