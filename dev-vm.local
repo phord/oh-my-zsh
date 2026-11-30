@@ -2,16 +2,6 @@ export PURITY_SRC=$HOME/git/purity
 export PYTHONPATH=$PURITY_SRC/pb/pb-py
 export PYENV_ROOT="$HOME/.pyenv"
 
-# PATH is set in ~/.paths (via ~/.zshenv) where present; otherwise add our entries here.
-if [[ ! -f $HOME/.paths ]]; then
-	export PATH=$PATH:$PURITY_SRC/pb/bin
-	[[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
-	# Note: was in .zshrc
-	# >>> cascade-auto >>> (managed block — do not edit; `claude-auto disable`/`uninstall` removes it)
-	[[ -d $HOME/.cascade-auto ]] && export PATH="$HOME/.cascade-auto/shims:$HOME/.cascade-auto/bin:$PATH"
-	# <<< cascade-auto <<<
-fi
-
 [ -f "${HOME}/bin/pbtools" ] && source "${HOME}/bin/pbtools"
 
 # SDKMAN bullshit

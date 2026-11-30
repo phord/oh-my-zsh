@@ -1,6 +1,9 @@
 # Path to your oh-my-zsh configuration.
 export ZSH=$HOME/.oh-my-zsh
 
+# All PATH setup lives in paths.sh (also linked as ~/.paths for bash and .profile)
+. "$ZSH/paths.sh"
+
 # Set to the name theme to load.
 # Look in ~/.oh-my-zsh/themes/
 export ZSH_THEME="phord"
@@ -66,9 +69,6 @@ export CDPATH=$HOME/git:$HOME
 
 #wgcw?
 source $HOME/.profile
-
-# PATH is set in ~/.paths (via ~/.zshenv) where present
-[[ -f $HOME/.paths ]] || PATH=$HOME/bin:$HOME/.local/bin:$PATH
 
 # Use lesspipe from git@github.com:wofr06/lesspipe.git
 if [ -x /usr/local/bin/lesspipe.sh ]; then
