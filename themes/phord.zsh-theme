@@ -143,7 +143,7 @@ function _phord_update_shimmer() {
 function _phord_stop_shimmer() {
   if (( _PHORD_SHIMMER_FD > 0 )); then
     zle -F "$_PHORD_SHIMMER_FD" 2>/dev/null
-    exec {_PHORD_SHIMMER_FD}<&- 2>/dev/null
+    { exec {_PHORD_SHIMMER_FD}<&- } 2>/dev/null
     _PHORD_SHIMMER_FD=0
   fi
   if (( _PHORD_SHIMMER_PID > 0 )); then
@@ -331,7 +331,7 @@ function _phord_compute_git_fingerprint() {
 function _phord_git_cancel_async() {
   if (( _PHORD_GIT_FD > 0 )); then
     zle -F "$_PHORD_GIT_FD" 2>/dev/null
-    exec {_PHORD_GIT_FD}<&- 2>/dev/null
+    { exec {_PHORD_GIT_FD}<&- } 2>/dev/null
     _PHORD_GIT_FD=0
   fi
   if (( _PHORD_GIT_PID > 0 )); then
@@ -351,7 +351,7 @@ function _phord_git_async_callback() {
   fi
 
   zle -F "$fd" 2>/dev/null
-  exec {fd}<&- 2>/dev/null
+  { exec {fd}<&- } 2>/dev/null
 
   if (( fd == _PHORD_GIT_FD )); then
     _PHORD_GIT_FD=0
