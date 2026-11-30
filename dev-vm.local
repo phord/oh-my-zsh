@@ -1,7 +1,6 @@
 export PURITY_SRC=$HOME/git/purity
 export PATH=$PURITY_SRC/pb/bin:$PATH
 export PYTHONPATH=$PURITY_SRC/pb/pb-py
-alias pb="$PURITY_SRC/pb/bin/pb"
 
 source ${HOME}/bin/pbtools
 
@@ -27,4 +26,3 @@ eval "$(direnv hook zsh)"
 for f in keymaster-ed25519- keymaster-rsa- ; do
 	ssh-add -L | grep $f > /home/phord/.ssh/tmp/${f}${USER}.pub
 done
-
